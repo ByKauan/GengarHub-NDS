@@ -1,0 +1,326 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local player = Players.LocalPlayer
+
+-- ScreenGui (TPS)
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "Tps"
+screenGui.Parent = player:WaitForChild("PlayerGui")
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 10
+
+-- CHÃO INVISÍVEL
+local safeFloor = Instance.new("Part")
+safeFloor.Name = "SafeZoneFloor"
+safeFloor.Size = Vector3.new(60, 1, 60)
+safeFloor.Position = Vector3.new(-104, 80, 104)
+safeFloor.Anchored = true
+safeFloor.CanCollide = true
+safeFloor.Transparency = 1
+safeFloor.BrickColor = BrickColor.new("Bright green")
+safeFloor.Material = Enum.Material.ForceField
+safeFloor.Parent = workspace
+
+-- AUTO FARM (TELEPORT RÁPIDO SEM ANCORAR)
+local autoFarmEnabled = false
+local autoFarmConnection
+
+local function toggleAutoFarm()
+    autoFarmEnabled = not autoFarmEnabled
+    
+    if autoFarmEnabled then
+        -- Teleporta ULTRA RÁPIDO usando Stepped (melhor que Heartbeat)
+        autoFarmConnection = RunService.Stepped:Connect(function()
+            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                player.Character.HumanoidRootPart.CFrame = CFrame.new(-267, 180, 282)
+            end
+        end)
+    else
+        if autoFarmConnection then
+            autoFarmConnection:Disconnect()
+            autoFarmConnection = nil
+        end
+    end
+end
+
+-- ESP PARA PLAYERS (HIGHLIGHTS PRETOS)
+local espEnabled = false
+local playerHighlights = {}
+
+local function toggleESP()
+    espEnabled = not espEnabled
+    
+    if espEnabled then
+        for _, targetPlayer in pairs(Players:GetPlayers()) do
+            if targetPlayer ~= player and targetPlayer.Character then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "ESPHighlight_" .. targetPlayer.Name
+                highlight.Adornee = targetPlayer.Character
+                highlight.FillColor = Color3.new(0, 0, 0)
+                highlight.OutlineColor = Color3.new(0, 0, 0)
+                highlight.FillTransparency = 0.3
+                highlight.OutlineTransparency = 0.5
+                highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                highlight.Parent = workspace.CurrentCamera
+                playerHighlights[targetPlayer] = highlight
+            end
+        end
+    else
+        for targetPlayer, highlight in pairs(playerHighlights) do
+            if highlight and highlight.Parent then
+                highlight:Destroy()
+            end
+        end
+        playerHighlights = {}
+    end
+end
+
+-- *** NOVO: TELEPORTE ÚNICO PARA -239, 195, 298 ***
+local function teleportToSafeZone()
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        player.Character.HumanoidRootPart.CFrame = CFrame.new(-239, 195, 298)
+    end
+end
+
+-- Conexão para novos players
+Players.PlayerAdded:Connect(function(newPlayer)
+    if espEnabled and newPlayer ~= player then
+        newPlayer.CharacterAdded:Connect(function()
+            wait(29)
+            if espEnabled then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "ESPHighlight_" .. newPlayer.Name
+                highlight.Adornee = newPlayer.Character
+                highlight.FillColor = Color3.new(0, 0, 0)
+                highlight.OutlineColor = Color3.new(0, 0, 0)
+                highlight.FillTransparency = 0.3
+                highlight.OutlineTransparency = 0.5
+                highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                highlight.Parent = workspace.CurrentCamera
+                playerHighlights[newPlayer] = highlight
+            end
+        end)
+    end
+end)
+
+-- GUI PRINCIPAL (aumentado para caber novo botão)
+local toggleBtn = Instance.new("ImageButton")
+toggleBtn.Name = "ToggleBtn"
+toggleBtn.Size = UDim2.new(0, 100, 0, 100)
+toggleBtn.Position = UDim2.new(0, 20, 0.5, -50)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+toggleBtn.Image = "rbxassetid://113040653096663"
+toggleBtn.ImageColor3 = Color3.new(1,1,1)
+toggleBtn.ImageTransparency = 0
+toggleBtn.ScaleType = Enum.ScaleType.Fit
+toggleBtn.ZIndex = 1
+toggleBtn.Parent = screenGui
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(0, 50)
+toggleCorner.Parent = toggleBtn
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 400, 0, 300) -- Aumentado
+mainFrame.Position = UDim2.new(0.5, -200, 0.5, -150)
+mainFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+mainFrame.BackgroundTransparency = 0.05
+mainFrame.BorderSizePixel = 0
+mainFrame.Visible = false
+mainFrame.ZIndex = 0
+mainFrame.Parent = screenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 18)
+mainCorner.Parent = mainFrame
+
+local backgroundImage = Instance.new("ImageLabel")
+backgroundImage.Name = "BackgroundImage"
+backgroundImage.Size = UDim2.new(1, 0, 1, 0)
+backgroundImage.Position = UDim2.new(0, 0, 0, 0)
+backgroundImage.BackgroundTransparency = 1
+backgroundImage.Image = "rbxassetid://95900650574559"
+backgroundImage.ImageTransparency = 0.2
+backgroundImage.ScaleType = Enum.ScaleType.Tile
+backgroundImage.ZIndex = 0
+backgroundImage.Parent = mainFrame
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 10, 15)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 20, 30))
+}
+gradient.Rotation = 45
+gradient.Parent = mainFrame
+
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Size = UDim2.new(1, 0, 0, 65)
+header.BackgroundTransparency = 1
+header.Parent = mainFrame
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 40, 0, 40)
+closeBtn.Position = UDim2.new(1, -50, 0, 12)
+closeBtn.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.TextScaled = true
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.ZIndex = 600
+closeBtn.Parent = header
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 20)
+closeCorner.Parent = closeBtn
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -60, 1, 0)
+title.Position = UDim2.new(0, 20, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Gengar Hub"
+title.TextColor3 = Color3.new(1,1,1)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.ZIndex = 600
+title.Parent = header
+
+-- BOTÃO AUTO FARM
+local autoFarmBtn = Instance.new("TextButton")
+autoFarmBtn.Size = UDim2.new(1, -20, 0, 50)
+autoFarmBtn.Position = UDim2.new(0, 10, 0, 75)
+autoFarmBtn.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+autoFarmBtn.Text = "AutoFarm OFF"
+autoFarmBtn.TextColor3 = Color3.new(1, 1, 1)
+autoFarmBtn.TextScaled = true
+autoFarmBtn.Font = Enum.Font.GothamBold
+autoFarmBtn.ZIndex = 600
+autoFarmBtn.Parent = mainFrame
+
+local autoFarmCorner = Instance.new("UICorner")
+autoFarmCorner.CornerRadius = UDim.new(0, 12)
+autoFarmCorner.Parent = autoFarmBtn
+
+autoFarmBtn.MouseButton1Click:Connect(function()
+    toggleAutoFarm()
+    if autoFarmEnabled then
+        autoFarmBtn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        autoFarmBtn.Text = "AutoFarm ON"
+    else
+        autoFarmBtn.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+        autoFarmBtn.Text = "AutoFarm OFF"
+    end
+end)
+
+-- BOTÃO ESP (PLAYERS)
+local espBtn = Instance.new("TextButton")
+espBtn.Size = UDim2.new(1, -20, 0, 50)
+espBtn.Position = UDim2.new(0, 10, 0, 130)
+espBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+espBtn.Text = "ESP OFF"
+espBtn.TextColor3 = Color3.new(1, 1, 1)
+espBtn.TextScaled = true
+espBtn.Font = Enum.Font.GothamBold
+espBtn.ZIndex = 600
+espBtn.Parent = mainFrame
+
+local espCorner = Instance.new("UICorner")
+espCorner.CornerRadius = UDim.new(0, 12)
+espCorner.Parent = espBtn
+
+espBtn.MouseButton1Click:Connect(function()
+    toggleESP()
+    if espEnabled then
+        espBtn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        espBtn.Text = "ESP ON"
+    else
+        espBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+        espBtn.Text = "ESP OFF"
+    end
+end)
+
+-- *** BOTÃO TELEPORTE ÚNICO (ROXO ESCURO) ***
+local teleportBtn = Instance.new("TextButton")
+teleportBtn.Size = UDim2.new(1, -20, 0, 50)
+teleportBtn.Position = UDim2.new(0, 10, 0, 185)
+teleportBtn.BackgroundColor3 = Color3.fromRGB(75, 0, 130)  -- Roxo escuro (Indigo)
+teleportBtn.Text = "Teleporte"
+teleportBtn.TextColor3 = Color3.new(1, 1, 1)
+teleportBtn.TextScaled = true
+teleportBtn.Font = Enum.Font.GothamBold
+teleportBtn.ZIndex = 600
+teleportBtn.Parent = mainFrame
+
+local teleportCorner = Instance.new("UICorner")
+teleportCorner.CornerRadius = UDim.new(0, 12)
+teleportCorner.Parent = teleportBtn
+
+teleportBtn.MouseButton1Click:Connect(function()
+    teleportToSafeZone()
+end)
+
+local teleportCorner = Instance.new("UICorner")
+teleportCorner.CornerRadius = UDim.new(0, 12)
+teleportCorner.Parent = teleportBtn
+
+teleportBtn.MouseButton1Click:Connect(function()
+    teleportToSafeZone()
+end)
+
+local teleportCorner = Instance.new("UICorner")
+teleportCorner.CornerRadius = UDim.new(0, 12)
+teleportCorner.Parent = teleportBtn
+
+teleportBtn.MouseButton1Click:Connect(function()
+    teleportToSafeZone()
+end)
+
+-- EVENTOS GUI
+toggleBtn.MouseButton1Click:Connect(function()
+    mainFrame.Visible = not mainFrame.Visible
+    toggleBtn.BackgroundColor3 = mainFrame.Visible and Color3.fromRGB(50, 255, 50) or Color3.fromRGB(255, 50, 50)
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    mainFrame.Visible = false
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    
+    if autoFarmEnabled then
+        toggleAutoFarm()
+        autoFarmBtn.BackgroundColor3 = Color3.fromRGB(255, 165, 0)
+        autoFarmBtn.Text = "AutoFarm OFF"
+    end
+    
+    if espEnabled then
+        toggleESP()
+        espBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+        espBtn.Text = "ESP OFF"
+    end
+end)
+
+-- ARRASTO
+local dragging, dragStart, startPos = false
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+    end
+end)
+
+header.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+header.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
